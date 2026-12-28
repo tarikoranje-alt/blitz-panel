@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blitz Panel</title>
+<style>
+:root {
+  --bg: #0e1116; --card: #161c25; --card2: #1c2430; --line: #252f3d;
+  --text: #e7edf5; --dim: #8b9bb0; --acc: #f5a623; --good: #3ecf6e; --bad: #ff5d5d;
+  --lt: #3ecf6e; --mt: #f5c623; --ht: #ff6b5d; --td: #4aa3ff;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text);
+  font: 13px/1.35 "Inter", "Cantarell", system-ui, sans-serif; -webkit-user-select: none; }
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-thumb { background: #2a3443; border-radius: 4px; }
+.hidden { display: none !important; }
+.top { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 10px 6px;
+  border-bottom: 1px solid var(--line); }
+input.search { width: 100%; padding: 8px 10px 8px 30px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--card) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="7" cy="7" r="5" stroke="%238b9bb0" stroke-width="1.6" fill="none"/><path d="M11 11l3.5 3.5" stroke="%238b9bb0" stroke-width="1.6"/></svg>') no-repeat 9px center;
+  color: var(--text); font: inherit; outline: none; -webkit-user-select: text; }
+input.search:focus { border-color: var(--acc); }
+.chips { display: flex; gap: 5px; overflow-x: auto; padding-top: 7px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; padding: 3px 9px; border-radius: 999px; background: var(--card); border: 1px solid var(--line);
+  color: var(--dim); cursor: pointer; font-size: 12px; white-space: nowrap; }
+.chip b { color: var(--text); font-weight: 600; margin-left: 3px; }
+.chip.on { background: var(--acc); border-color: var(--acc); color: #111; }
+.chip.on b { color: #111; }
+.status { color: var(--dim); font-size: 11px; padding: 5px 10px 0; display: flex; gap: 6px; align-items: center; }
+.spin { width: 10px; height: 10px; border: 2px solid var(--dim); border-top-color: var(--acc); border-radius: 50%;
+  animation: sp .8s linear infinite; }
+@keyframes sp { to { transform: rotate(360deg); } }
+
+/* ---------- mağaza */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; padding: 8px 10px 14px; }
+.cathead { grid-column: 1 / -1; color: var(--acc); font-weight: 800; letter-spacing: .04em; font-size: 12px;
+  padding: 6px 2px 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; cursor: pointer;
+  display: flex; flex-direction: column; transition: border-color .15s, transform .15s; }
+.card:hover { border-color: var(--acc); transform: translateY(-1px); }
+.pic { position: relative; aspect-ratio: 16 / 10; background: #0a0d12; }
+.pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.badge { position: absolute; padding: 2px 6px; border-radius: 6px; font-weight: 800; font-size: 11px; }
+.disc { top: 6px; left: 6px; background: var(--bad); color: #fff; }
+.free { top: 6px; left: 6px; background: var(--good); color: #062; }
+.timer { top: 6px; right: 6px; background: rgba(0,0,0,.7); color: #fff; font-weight: 600; }
+.cnt { bottom: 6px; left: 6px; background: rgba(0,0,0,.7); color: var(--dim); font-weight: 600; }
+.excl { bottom: 6px; right: 6px; background: var(--acc); color: #111; font-size: 10px; }
+.body { padding: 7px 8px 8px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.name { font-weight: 700; font-size: 13px; }
+.contents { color: var(--dim); font-size: 11px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+  overflow: hidden; }
+.card.open .contents { -webkit-line-clamp: unset; }
+.price { margin-top: auto; display: flex; align-items: baseline; gap: 6px; padding-top: 3px; }
+.price .now { color: var(--acc); font-weight: 800; font-size: 14px; }
+.price .old { color: var(--dim); text-decoration: line-through; font-size: 11px; }
+.price .fr { color: var(--good); font-weight: 800; }
+.new { display: inline-block; margin-left: 5px; padding: 0 5px; border-radius: 5px; background: #4aa3ff; color: #06121f;
+  font-size: 10px; font-weight: 800; vertical-align: 1px; }
+.chip.g.on { background: var(--good); border-color: var(--good); }
+.chip.n.on { background: #4aa3ff; border-color: #4aa3ff; }
+.sep { flex: none; width: 1px; background: var(--line); margin: 2px 2px; }
+.hint { grid-column: 1 / -1; color: var(--dim); font-size: 11px; padding: 0 2px; }
+.more { color: var(--dim); font-size: 10px; cursor: pointer; align-self: flex-start; }
+.empty { color: var(--dim); text-align: center; padding: 40px 20px; grid-column: 1/-1; }
+
+/* ---------- tanklar */
+.list { padding: 4px 6px 14px; }
+.row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.row:hover, .row.sel { background: var(--card2); }
+.tier { width: 30px; text-align: center; font-weight: 800; color: var(--acc); font-size: 12px; }
+.cls { width: 42px; text-align: center; font-size: 10px; font-weight: 800; border-radius: 5px; padding: 1px 0; color: #111; }
+.cls.Light { background: var(--lt); } .cls.Medium { background: var(--mt); }
+.cls.Heavy { background: var(--ht); } .cls.TankDestroyer { background: var(--td); }
+.tname { flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prem .tname { color: var(--acc); }
+.coll .tname { color: #c49bff; }
+.nat { color: var(--dim); font-size: 11px; }
+.star { color: var(--acc); }
+.dia { color: #c49bff; }
+
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px 10px 4px; }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 6px 7px; min-width: 0; }
+.tile .k { color: var(--dim); font-size: 10px; text-transform: uppercase; letter-spacing: .03em; }
+.tile .v { font-weight: 800; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sec { margin: 8px 10px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.sec h3 { margin: 0; padding: 7px 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em;
+  color: var(--acc); background: var(--card2); }
+.kv { display: flex; justify-content: space-between; gap: 10px; padding: 4px 10px; border-top: 1px solid #1d2531; }
+.kv .k { color: var(--dim); }
+.kv .v { font-weight: 600; text-align: right; }
+.sub { padding: 6px 10px 2px; color: var(--text); font-weight: 700; font-size: 11px; border-top: 1px solid #1d2531; }
+.shells { display: flex; gap: 5px; padding: 7px 10px; }
+.note { color: var(--dim); font-size: 11px; padding: 4px 12px 16px; }
+.toast { position: fixed; left: 10px; right: 10px; bottom: 10px; background: #3a1d1d; border: 1px solid var(--bad);
+  color: #ffd6d6; padding: 8px 10px; border-radius: 8px; z-index: 20; }
+</style>
+</head>
+<body>
+
+<section id="shop">
+  <div class="top">
+    <input id="shopq" class="search" placeholder="Teklif ara… (ör. konteyner, altın, tank)">
+    <div id="cats" class="chips"></div>
+    <div id="sorts" class="chips"></div>
+  </div>
+  <div id="shopstat" class="status"></div>
+  <div id="grid" class="grid"></div>
+</section>
+
+<section id="tank" class="hidden">
+  <div id="tlist">
+    <div class="top">
+      <input id="tankq" class="search" placeholder="Tank ara… (ör. IS-7, T95E6, maus)">
+      <div id="tiers" class="chips"></div>
+      <div id="classes" class="chips"></div>
+    </div>
+    <div id="tankstat" class="status"></div>
+    <div id="rows" class="list"></div>
+  </div>
+  <div id="tdetail" class="hidden">
+    <div id="tdhead" class="status"></div>
+    <div id="tiles" class="tiles"></div>
+    <div id="secs"></div>
+    <div class="note">Değerler wotinspector.com'dan, varsayılan donanım ve mürettebatla. 3D modeli fareyle sürükleyerek
+      döndür, tekerlekle yaklaş. Sol taraftaki düğmeler: x-ray, delme haritası, vb.</div>
+  </div>
+</section>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const post = m => window.webkit?.messageHandlers?.bp?.postMessage(m);
+const norm = s => String(s || '').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/ı/g, 'i').replace(/[^a-z0-9]+/g, '');
+
+const CAT_TR = { 'offers': 'Teklifler', 'tanks': 'Tanklar', 'containers': 'Konteynerler', 'gold': 'Altın',
+  'premium': 'Premium', 'currency': 'Para', 'events': 'Etkinlik' };
+const NAT = { ussr: 'SSCB', sovietunion: 'SSCB', euro: 'Avrupa', british: 'İngiltere', blitz: 'Blitz', germany: 'Almanya', usa: 'ABD', china: 'Çin', france: 'Fransa', uk: 'İngiltere',
+  japan: 'Japonya', european: 'Avrupa', europe: 'Avrupa', other: 'Hibrit', hybrid: 'Hibrit', mercenaries: 'Paralı' };
+const CLS = { Light: 'HAFİF', Medium: 'ORTA', Heavy: 'AĞIR', TankDestroyer: 'T. AVCI', 'AT-SPG': 'T. AVCI' };
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+
+const TR = {
+  'general': 'Genel', 'camouflage': 'Kamuflaj', 'spotting': 'Fark edilme', 'crew members': 'Mürettebat',
+  'economics': 'Ekonomi', 'weaponry': 'Silah', 'ammo': 'Mermiler', 'aiming time': 'Nişan alma süresi',
+  'mobility': 'Hareket', 'hitpoints': 'Can', 'hull armor': 'Gövde zırhı (ön | yan | arka)',
+  'turret armor': 'Kule zırhı (ön | yan | arka)', 'weight': 'Ağırlık', 'max load': 'Azami yük',
+  'tracks health': 'Palet canı', 'engine health': 'Motor canı', 'radio health': 'Telsiz canı',
+  'fueltank health': 'Yakıt deposu canı', 'ammorack health': 'Cephanelik canı',
+  'engine fire chance': 'Motor yangın olasılığı', 'viewrange': 'Görüş mesafesi', 'concealment': 'Gizlenme',
+  'still': 'Dururken', 'still upon firing': 'Dururken ateş edince', 'moving': 'Hareket ederken',
+  'moving upon firing': 'Harekette ateş edince', 'spotted from': 'Fark edildiği mesafe',
+  'commander': 'Komutan', 'radio operator': 'Telsizci', 'gunner': 'Nişancı', 'driver': 'Sürücü', 'loader': 'Doldurucu',
+  'price': 'Fiyat', 'credits factor': 'Kredi çarpanı', 'crew xp factor': 'Mürettebat XP çarpanı',
+  'DPM': 'Dakikada hasar (DPM)', 'rate of fire': 'Atış hızı', 'reload time': 'Dolum süresi',
+  'dispersion': 'Dağılım', 'movement': 'Hareket', 'hull traverse': 'Gövde dönüşü',
+  'turret traverse': 'Kule dönüşü', 'after shot': 'Atıştan sonra', 'gun damaged': 'Top hasarlıyken',
+  'caliber': 'Kalibre', 'ammo count': 'Mermi sayısı', 'pen (100|500m)': 'Delme (100 | 500 m)',
+  'damage (armor|modules)': 'Hasar (zırh | modül)', 'velocity': 'Mermi hızı', 'effective range': 'Etkili menzil',
+  'explosion radius': 'Patlama yarıçapı', 'hull + turret': 'Gövde + kule', 'max speed': 'Azami hızda',
+  'speed limits': 'Hız (ileri | geri)', 'tracks repair time': 'Palet onarımı', 'power': 'Motor gücü',
+  'power/weight': 'Güç / ağırlık', 'ramming potential': 'Çarpma gücü', 'terrain resistance': 'Arazi direnci',
+  'gun angles': 'Top açıları (aşağı | yukarı)', 'effective top speed': 'Etkin azami hız', 'hard': 'Sert zemin',
+  'medium': 'Orta zemin', 'soft': 'Yumuşak zemin', 'effective traverse': 'Etkin dönüş',
+  'clip size': 'Şarjör', 'clip reload time': 'Şarjör dolumu', 'shells in clip': 'Şarjördeki mermi',
+  'intraclip reload': 'Şarjör içi dolum', 'time between shots': 'Atışlar arası', 'autoreload': 'Otomatik dolum',
+  'crew': 'Mürettebat', 'gun': 'Top', 'turret': 'Kule', 'hull': 'Gövde', 'engine': 'Motor', 'chassis': 'Palet',
+};
+const tr = s => TR[s] || TR[String(s).toLowerCase()] || s;
+const trv = v => String(v).replace(/(\d)\s*G$/, '$1 altın').replace(/hp\.$/, ' bg');
+
+const S = { tab: 'shop', shop: null, shopBusy: false, cat: 'all', free: false, yeni: false, sort: '', tanks: [], tanksBusy: false, tier: '', cls: '',
+  tank: null, stats: null, shell: 0 };
+
+/* ---------------- mağaza */
+function catName(c) {
+  const slug = (c.url.match(/wotb\/([^/]+)\/?$/) || [])[1] || '';
+  if (slug === 'events') return c.name ? cap(c.name) : 'Etkinlik';
+  return CAT_TR[slug] || cap(c.name);
+}
+function cap(s) { s = String(s || '').toLocaleLowerCase('tr'); return s.charAt(0).toLocaleUpperCase('tr') + s.slice(1); }
+function ago(t) {
+  const m = Math.round((Date.now() / 1000 - t) / 60);
+  return m < 1 ? 'az önce' : m < 60 ? m + ' dk önce' : Math.round(m / 60) + ' sa önce';
+}
+function timerTr(s) { return String(s || '').replace(/(\d+)\s*d\.?/i, '$1 gün').replace(/(\d+)\s*h\.?/i, '$1 sa')
+  .replace(/(\d+)\s*m(in)?\.?/i, '$1 dk'); }
+
+function renderCats() {
+  const cats = S.shop?.cats || [];
+  const total = new Set(cats.flatMap(c => c.items.map(i => i.url))).size;
+  let h = `<span class="chip ${S.cat === 'all' ? 'on' : ''}" data-c="all">Tümü<b>${total || ''}</b></span>`;
+  cats.forEach((c, i) => h += `<span class="chip ${S.cat === i ? 'on' : ''}" data-c="${i}">${esc(catName(c))}<b>${c.items.length || ''}</b></span>`);
+  $('#cats').innerHTML = h;
+}
+const NEW_DAYS = 7;
+const isFree = it => /free/i.test(it.badges.join(' ')) || (!it.price && !it.old);
+const isNew = it => it.first > 0 && Date.now() / 1000 - it.first < NEW_DAYS * 86400;
+const pid = it => +((it.url.match(/(\d+)\/?$/) || [, 0])[1]);
+function priceNum(it) {
+  if (isFree(it)) return 0;
+  let p = String(it.price).replace(/[^\d.,]/g, '');
+  if (/,\d{1,2}$/.test(p) && !/\.\d{1,2}$/.test(p)) p = p.replace(/\./g, '').replace(',', '.');
+  else p = p.replace(/,/g, '');
+  const v = parseFloat(p);
+  return isNaN(v) ? Infinity : v;
+}
+function renderSorts(all) {
+  const nFree = all.filter(isFree).length, nNew = all.filter(isNew).length;
+  const c = (on, k, cls, txt) => `<span class="chip ${cls} ${on ? 'on' : ''}" data-s="${k}">${txt}</span>`;
+  $('#sorts').innerHTML =
+    c(S.free, 'free', 'g', `🎁 Bedava<b>${nFree || ''}</b>`) +
+    c(S.yeni, 'yeni', 'n', `✨ Yeniler<b>${nNew || ''}</b>`) + '<span class="sep"></span>' +
+    c(S.sort === 'asc', 'asc', '', '€ Ucuz → pahalı') + c(S.sort === 'desc', 'desc', '', '€ Pahalı → ucuz');
+}
+function card(it) {
+  const free = isFree(it);
+  const excl = it.badges.filter(b => !/free/i.test(b));
+  return `<div class="card" data-u="${esc(it.url)}">
+    <div class="pic">${it.img ? `<img loading="lazy" src="${esc(it.img)}">` : ''}
+      ${it.discount ? `<span class="badge disc">${esc(it.discount)}</span>` : free ? '<span class="badge free">ÜCRETSİZ</span>' : ''}
+      ${it.timer ? `<span class="badge timer">⏱ ${esc(timerTr(it.timer))}</span>` : ''}
+      ${it.count ? `<span class="badge cnt">${esc(it.count.replace(/items?/i, 'öğe'))}</span>` : ''}
+      ${excl.length ? `<span class="badge excl">${esc(excl.join(' · '))}</span>` : ''}
+    </div>
+    <div class="body">
+      <div class="name">${esc(it.name)}${isNew(it) ? '<span class="new">YENİ</span>' : ''}</div>
+      ${it.contents.length ? `<div class="contents">${it.contents.map(esc).join('<br>')}</div>` : ''}
+      <div class="price">${free && !it.price ? '<span class="fr">Ücretsiz — al</span>' :
+        `<span class="now">${esc(it.price)}</span>${it.old ? `<span class="old">${esc(it.old)}</span>` : ''}`}</div>
+    </div></div>`;
+}
+function renderShop() {
+  renderCats();
+  const cats = S.shop?.cats || [];
+  const q = norm($('#shopq').value);
+  const match = it => !q || norm(it.name + ' ' + it.contents.join(' ')).includes(q);
+  // seçili kategorideki eşyalar (Tümü'nde tekrarlar bir kez)
+  const groups = [], seen = new Set();
+  (S.cat === 'all' ? cats : cats[S.cat] ? [cats[S.cat]] : []).forEach(c => {
+    const its = c.items.filter(it => !seen.has(it.url));
+    its.forEach(it => seen.add(it.url));
+    groups.push({ c, its });
+  });
+  const all = groups.flatMap(g => g.its);
+  renderSorts(all);
+  let h = '', hint = '';
+  if (S.free || S.yeni || S.sort) {
+    let list = all.filter(match);
+    if (S.free) list = list.filter(isFree);
+    if (S.yeni) {
+      const nw = list.filter(isNew);
+      if (nw.length) list = nw;
+      else {
+        list = list.slice().sort((a, b) => pid(b) - pid(a)).slice(0, 20);
+        hint = 'Son ' + NEW_DAYS + ' günde yeni eşya görülmedi' + (all.some(it => it.first > 0) ? '' :
+          ' (panel yeni kuruldu, eşyaları bundan sonra takip ediyor)') + ' — mağazaya en son eklenen 20 eşya:';
+      }
+    }
+    if (S.sort) list = list.slice().sort((a, b) => (priceNum(a) - priceNum(b)) * (S.sort === 'asc' ? 1 : -1) || pid(b) - pid(a));
+    else if (S.yeni) list = list.slice().sort((a, b) => ((b.first || 0) - (a.first || 0)) || pid(b) - pid(a));
+    h = (hint ? `<div class="hint">${esc(hint)}</div>` : '') + list.map(card).join('');
+    if (!list.length) h = '';
+  } else {
+    groups.forEach(g => {
+      const its = g.its.filter(match);
+      if (!its.length) return;
+      h += (S.cat === 'all' ? `<div class="cathead">${esc(catName(g.c))}</div>` : '') + its.map(card).join('');
+    });
+  }
+  if (!h) h = `<div class="empty">${S.shopBusy ? 'Mağaza yükleniyor…' : S.free ? 'Şu an bedava eşya yok.' : q ? 'Eşleşen teklif yok.' : 'Teklif yok.'}</div>`;
+  $('#grid').innerHTML = h;
+  $('#shopstat').innerHTML = S.shopBusy ? '<span class="spin"></span> Mağaza güncelleniyor…' :
+    S.shop?.time ? `Güncellendi: ${ago(S.shop.time)} · kart tıkla → mağazada aç` : '';
+}
+$('#sorts').addEventListener('click', e => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  const k = c.dataset.s;
+  if (k === 'free') S.free = !S.free;
+  else if (k === 'yeni') S.yeni = !S.yeni;
+  else S.sort = S.sort === k ? '' : k;
+  renderShop(); scrollTo(0, 0);
+});
+$('#cats').addEventListener('click', e => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  S.cat = c.dataset.c === 'all' ? 'all' : +c.dataset.c; renderShop(); scrollTo(0, 0);
+});
+$('#shopq').addEventListener('input', renderShop);
+$('#grid').addEventListener('click', e => {
+  const c = e.target.closest('.card'); if (!c) return;
+  if (e.target.closest('.contents') && !c.classList.contains('open')) { c.classList.add('open'); return; }
+  post({ op: 'open', url: c.dataset.u });
+});
+
+/* ---------------- tanklar */
+function renderFilters() {
+  const tiers = [...new Set(S.tanks.map(t => t.tier))].sort((a, b) => ROMAN.indexOf(b) - ROMAN.indexOf(a));
+  $('#tiers').innerHTML = `<span class="chip ${!S.tier ? 'on' : ''}" data-t="">Tüm kademeler</span>` +
+    tiers.map(t => `<span class="chip ${S.tier === t ? 'on' : ''}" data-t="${t}">${t}</span>`).join('');
+  const cl = ['Heavy', 'Medium', 'Light', 'TankDestroyer'];
+  $('#classes').innerHTML = `<span class="chip ${!S.cls ? 'on' : ''}" data-k="">Tüm sınıflar</span>` +
+    cl.map(c => `<span class="chip ${S.cls === c ? 'on' : ''}" data-k="${c}">${CLS[c]}</span>` ).join('') +
+    `<span class="chip ${S.cls === 'prem' ? 'on' : ''}" data-k="prem">★ Premium</span>` +
+    `<span class="chip ${S.cls === 'coll' ? 'on' : ''}" data-k="coll">◆ Koleksiyon</span>`;
+}
+function isPrem(t) { return /premium/.test(t.status || ''); }
+function isColl(t) { return /collect/.test(t.status || ''); }
+function mark(t) { return isPrem(t) ? '<span class="star">★</span>' : isColl(t) ? '<span class="dia">◆</span>' : ''; }
+function renderTanks() {
+  const q = norm($('#tankq').value);
+  let list = S.tanks.filter(t => (!S.tier || t.tier === S.tier) &&
+    (!S.cls || (S.cls === 'prem' ? isPrem(t) : S.cls === 'coll' ? isColl(t) : t.cls === S.cls)));
+  if (q) {
+    list = list.filter(t => norm(t.name).includes(q) || norm(t.url.split('/').slice(-2)[0]).includes(q));
+    list.sort((a, b) => (norm(b.name).startsWith(q) - norm(a.name).startsWith(q)) ||
+      ROMAN.indexOf(b.tier) - ROMAN.indexOf(a.tier));
+  }
+  const shown = list.slice(0, 300);
+  $('#rows').innerHTML = shown.map((t, i) => `<div class="row ${/premium/.test(t.status) ? 'prem' : ''} ${/collect/.test(t.status) ? 'coll' : ''} ${i === 0 && q ? 'sel' : ''}" data-i="${S.tanks.indexOf(t)}">
+      <span class="tier">${esc(t.tier)}</span><span class="cls ${esc(t.cls)}">${esc(CLS[t.cls] || t.cls)}</span>
+      <span class="tname">${esc(t.name)} ${mark(t)}</span>
+      <span class="nat">${esc(NAT[t.nation] || t.nation)}</span></div>`).join('') ||
+    `<div class="empty">${S.tanksBusy && !S.tanks.length ? 'Tank listesi yükleniyor…' : 'Tank bulunamadı.'}</div>`;
+  $('#tankstat').innerHTML = (S.tanksBusy ? '<span class="spin"></span> Liste güncelleniyor… · ' : '') +
+    `${list.length} tank` + (list.length > shown.length ? ` (ilk ${shown.length})` : '') +
+    (S.tanksVer ? ` · oyun ${esc(S.tanksVer.replace('blitz', ''))}` : '');
+}
+$('#tiers').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; S.tier = c.dataset.t; renderFilters(); renderTanks(); });
+$('#classes').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; S.cls = c.dataset.k; renderFilters(); renderTanks(); });
+$('#tankq').addEventListener('input', renderTanks);
+$('#tankq').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { const r = $('#rows .row'); if (r) pick(+r.dataset.i); }
+});
+$('#rows').addEventListener('click', e => { const r = e.target.closest('.row'); if (r) pick(+r.dataset.i); });
+function pick(i) { post({ op: 'tank', tank: S.tanks[i] }); }
+
+/* ---------------- tank detayı */
+function first(v) { return String(v || '').split('|')[0].trim(); }
+function findRow(secs, title, key) {
+  const s = secs.find(x => x.title.toLowerCase().startsWith(title));
+  if (!s) return '';
+  const rows = s.rows || (s.shells && s.shells[0] ? s.shells[0].rows : []);
+  const r = rows.find(r => r.k && r.k.toLowerCase() === key);
+  return r ? r.v : '';
+}
+function renderStats() {
+  const d = S.stats;
+  const t = S.tank;
+  $('#tdhead').innerHTML = t ? `${esc(t.tier)} · ${esc(CLS[t.cls] || t.cls)} · ${esc(NAT[t.nation] || t.nation)}${isPrem(t) ? ' · <span class="star">★ Premium</span>' : isColl(t) ? ' · <span class="dia">◆ Koleksiyon</span>' : ''}` +
+    (!d ? ' · <span class="spin"></span> özellikler yükleniyor…' : '') : '';
+  if (!d) { $('#tiles').innerHTML = ''; $('#secs').innerHTML = d === null && S.statsFailed ? '<div class="empty">Özellikler okunamadı.</div>' : ''; return; }
+  const secs = d.sections;
+  const tiles = [
+    ['Can', findRow(secs, 'general', 'hitpoints')],
+    ['Hasar', first(findRow(secs, 'ammo', 'damage (armor|modules)'))],
+    ['Delme', first(findRow(secs, 'ammo', 'pen (100|500m)'))],
+    ['DPM', findRow(secs, 'weaponry', 'dpm')],
+    ['Dolum', findRow(secs, 'weaponry', 'reload time') || findRow(secs, 'weaponry', 'clip reload time')],
+    ['Hız', first(findRow(secs, 'mobility', 'speed limits'))],
+    ['Gövde ön', first(findRow(secs, 'general', 'hull armor'))],
+    ['Kule ön', first(findRow(secs, 'general', 'turret armor'))],
+    ['Görüş', findRow(secs, 'camouflage', 'viewrange')],
+  ].filter(x => x[1]);
+  $('#tiles').innerHTML = tiles.map(([k, v]) => `<div class="tile"><div class="k">${k}</div><div class="v">${esc(trv(v))}</div></div>`).join('');
+  const rowsH = rows => rows.map(r => r.h ? `<div class="sub">${esc(tr(r.h))}</div>` :
+    `<div class="kv"><span class="k">${esc(tr(r.k))}</span><span class="v">${esc(trv(r.v))}</span></div>`).join('');
+  $('#secs').innerHTML = secs.map((s, si) => {
+    if (s.shells) {
+      const sh = s.shells[Math.min(S.shell, s.shells.length - 1)] || { rows: [] };
+      return `<div class="sec"><h3>${esc(tr(s.title))}</h3>
+        ${s.shells.length > 1 ? `<div class="shells">${s.shells.map((x, i) => `<span class="chip ${i === S.shell ? 'on' : ''}" data-sh="${i}">${esc(x.name)}</span>`).join('')}</div>` : ''}
+        ${rowsH(sh.rows)}</div>`;
+    }
+    if (!s.rows.length) return '';
+    return `<div class="sec"><h3>${esc(tr(s.title))}</h3>${rowsH(s.rows)}</div>`;
+  }).join('');
+}
+$('#secs').addEventListener('click', e => { const c = e.target.closest('[data-sh]'); if (!c) return; S.shell = +c.dataset.sh; renderStats(); });
+
+/* ---------------- Python köprüsü */
+window.BP = {
+  setTab(tab) {
+    S.tab = tab;
+    $('#shop').classList.toggle('hidden', tab !== 'shop');
+    $('#tank').classList.toggle('hidden', tab !== 'tank');
+    scrollTo(0, 0);
+    if (tab === 'tank' && !S.tank) setTimeout(() => $('#tankq').focus(), 50);
+    if (tab === 'shop') setTimeout(() => $('#shopq').focus(), 50);
+  },
+  shop(data, busy) {
+    S.shop = data; S.shopBusy = busy;
+    if (S.cat !== 'all' && !(data?.cats || [])[S.cat]) S.cat = 'all';
+    renderShop();
+  },
+  tanks(data, busy) {
+    S.tanksBusy = busy;
+    if (data?.tanks) { S.tanks = data.tanks; S.tanksVer = data.version; }
+    renderFilters(); renderTanks();
+  },
+  tankOpen(t) {
+    S.tank = t; S.stats = undefined; S.statsFailed = false; S.shell = 0;
+    $('#tlist').classList.add('hidden'); $('#tdetail').classList.remove('hidden');
+    renderStats(); scrollTo(0, 0);
+  },
+  tankClose() {
+    S.tank = null;
+    $('#tdetail').classList.add('hidden'); $('#tlist').classList.remove('hidden');
+    $('#tankq').focus(); $('#tankq').select();
+  },
+  stats(d) { S.stats = d; S.statsFailed = !d; renderStats(); },
+  toast(msg) {
+    const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
+    clearTimeout(BP._tt); BP._tt = setTimeout(() => t.classList.add('hidden'), 5000);
+  },
+};
+setInterval(() => { if (S.tab === 'shop' && !S.shopBusy && S.shop) renderShop(); }, 60000);
+post({ op: 'ready' });
+</script>
+</body>
+</html>

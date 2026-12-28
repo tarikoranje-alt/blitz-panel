@@ -1,0 +1,7 @@
+{
+  "uuid": "blitz-panel@tarik",
+  "name": "Blitz Panel",
+  "description": "Üst çubuğa tank düğmesi ekler: WoT Blitz mağaza teklifleri, tank arama, özellikler ve 360° zırh görünümü.",
+  "shell-version": ["48", "49", "50"],
+  "version": 1
+}
